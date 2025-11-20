@@ -1,0 +1,638 @@
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Pro Passport Photo Maker</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+        
+        <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+        
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+        
+        <script src="https://unpkg.com/lucide@latest"></script>
+        
+        <style>
+            @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+            body { font-family: 'Inter', sans-serif; overflow: hidden; }
+            
+            .cropper-view-box, .cropper-face { border-radius: 0; }
+            
+            /* Custom Scrollbar */
+            ::-webkit-scrollbar { width: 6px; height: 6px; }
+            ::-webkit-scrollbar-track { background: transparent; }
+            ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+            ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+            
+            /* Range Slider */
+            input[type=range] {
+                -webkit-appearance: none;
+                width: 100%;
+                background: transparent;
+            }
+            input[type=range]::-webkit-slider-thumb {
+                -webkit-appearance: none;
+                height: 16px;
+                width: 16px;
+                border-radius: 50%;
+                background: #2563eb;
+                cursor: pointer;
+                margin-top: -6px; 
+                box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+            }
+            input[type=range]::-webkit-slider-runnable-track {
+                width: 100%;
+                height: 4px;
+                cursor: pointer;
+                background: #e2e8f0;
+                border-radius: 2px;
+            }
+        </style>
+    </head>
+    <body class="bg-gray-50 h-screen flex flex-col">
+
+        <header class="bg-white border-b border-gray-200 flex-none z-50">
+            <div class="max-w-full mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <div class="bg-blue-600 text-white p-1 rounded-lg">
+                        <i data-lucide="camera" class="w-5 h-5"></i>
+                    </div>
+                    <h1 class="text-lg font-bold text-gray-900">PassportMaker<span class="text-blue-600">.pro</span></h1>
+                </div>
+                
+                <div class="hidden md:flex items-center gap-4">
+                    <div class="flex items-center gap-2 text-sm font-medium text-gray-500" id="nav-steps">
+                        <span id="nav-step-1" class="text-blue-600">1. Upload</span>
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        <span id="nav-step-2">2. Crop</span>
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        <span id="nav-step-3">3. Print</span>
+                    </div>
+                </div>
+
+                <button onclick="location.reload()" class="text-xs text-gray-500 hover:text-red-600 flex items-center gap-1 border border-gray-200 px-3 py-1.5 rounded-md hover:bg-red-50 hover:border-red-100 transition-colors">
+                    <i data-lucide="refresh-cw" class="w-3 h-3"></i> Reset
+                </button>
+            </div>
+        </header>
+
+        <main class="flex-grow w-full h-full overflow-hidden relative">
+            
+            <div id="step-1" class="absolute inset-0 flex items-center justify-center p-4 overflow-y-auto">
+                <div class="max-w-xl w-full bg-white rounded-2xl shadow-lg border border-gray-100 p-8 text-center">
+                    <div class="mb-8">
+                        <div class="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4 text-blue-600">
+                            <i data-lucide="upload-cloud" class="w-8 h-8"></i>
+                        </div>
+                        <h2 class="text-2xl font-bold text-gray-900 mb-2">Select Size & Upload</h2>
+                        <p class="text-gray-500 text-sm">Create professional passport photos for printing.</p>
+                    </div>
+                    
+                    <div class="mb-6 text-left">
+                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">
+                            Photo Standard
+                        </label>
+                        <div class="relative">
+                            <select id="sizePreset" class="w-full appearance-none bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-3 pr-8">
+                                <option value="3.5,4.5">Standard (3.5cm x 4.5cm)</option>
+                                <option value="35,45">India / UK / EU (35mm x 45mm)</option>
+                                <option value="2,2">US Passport (2x2 inch)</option>
+                                <option value="5,5">Universal 50x50mm</option>
+                                <option value="3,4">30x40mm</option>
+                                <option value="3.8,4.8">38x48mm</option>
+                            </select>
+                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-700">
+                                <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="relative group cursor-pointer w-full">
+                        <input type="file" id="imageInput" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
+                        <div class="border-2 border-dashed border-blue-200 rounded-xl p-10 group-hover:border-blue-500 group-hover:bg-blue-50 transition-all bg-blue-50/30">
+                            <button class="bg-blue-600 text-white px-8 py-3 rounded-lg font-medium shadow-md shadow-blue-200 group-hover:shadow-lg group-hover:translate-y-[-1px] transition-all">
+                                Select Photo
+                            </button>
+                            <p class="mt-3 text-xs text-gray-400">Supports JPG, PNG</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="step-2" class="hidden h-full flex flex-col lg:flex-row">
+                <div class="flex-grow bg-[#1a1a1a] relative flex flex-col h-[60vh] lg:h-auto">
+                    <div class="absolute top-4 left-4 z-10 bg-black/50 text-white px-3 py-1 rounded-md backdrop-blur-sm text-xs font-medium">
+                        Crop Mode: <span id="activeSizeDisplay">Standard</span>
+                    </div>
+                    <div class="flex-grow relative overflow-hidden">
+                        <img id="editorImage" src="" class="max-w-full" alt="To Edit">
+                    </div>
+                    <div class="bg-gray-900 p-4 flex justify-center gap-4 border-t border-gray-800">
+                        <button onclick="rotateImage(-90)" class="text-white hover:text-blue-400 flex flex-col items-center gap-1 text-xs">
+                            <i data-lucide="rotate-ccw" class="w-5 h-5"></i> -90°
+                        </button>
+                        <button onclick="rotateImage(90)" class="text-white hover:text-blue-400 flex flex-col items-center gap-1 text-xs">
+                            <i data-lucide="rotate-cw" class="w-5 h-5"></i> +90°
+                        </button>
+                    </div>
+                </div>
+
+                <div class="w-full lg:w-80 bg-white border-l border-gray-200 flex flex-col p-6 shadow-xl z-20">
+                    <h3 class="text-lg font-bold text-gray-900 mb-4">Adjust Crop</h3>
+                    
+                    <div class="bg-blue-50 rounded-lg p-4 mb-6 border border-blue-100">
+                        <div class="flex items-start gap-3">
+                            <i data-lucide="scan-face" class="w-5 h-5 text-blue-600 mt-0.5"></i>
+                            <div class="text-sm text-blue-800">
+                                <p class="font-semibold mb-1">Align Face</p>
+                                <p class="opacity-80 text-xs leading-relaxed">Drag the box to fit the head and shoulders. Keep eyes centered.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-auto space-y-3">
+                        <button id="processCrop" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-4 rounded-xl font-bold text-lg shadow-lg shadow-blue-200 transition-all flex items-center justify-center gap-2">
+                            Next Step <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                        </button>
+                        <button onclick="resetToUpload()" class="w-full bg-white border border-gray-200 text-gray-600 py-3 rounded-xl hover:bg-gray-50 font-medium text-sm">
+                            Change Photo
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="step-3" class="hidden h-full flex flex-col lg:flex-row overflow-hidden">
+                
+                <div class="flex-grow bg-gray-800 relative flex flex-col overflow-hidden">
+                    <div class="absolute top-4 right-4 z-10 flex gap-2">
+                        <div class="bg-black/60 text-white text-xs px-3 py-1.5 rounded-full backdrop-blur-md">
+                            Print Preview (HD)
+                        </div>
+                    </div>
+
+                    <div class="w-full h-full p-8 flex items-center justify-center overflow-auto">
+                        <canvas id="sheetCanvas" class="shadow-2xl max-w-full max-h-full object-contain bg-white ring-1 ring-white/20"></canvas>
+                    </div>
+                </div>
+
+                <div class="w-full lg:w-96 bg-white border-l border-gray-200 flex flex-col h-[40vh] lg:h-full shadow-2xl z-30">
+                    <div class="p-5 border-b border-gray-100 bg-white z-10">
+                        <h3 class="font-bold text-gray-800 flex items-center gap-2">
+                            <i data-lucide="printer" class="w-4 h-4 text-blue-500"></i> Print Settings
+                        </h3>
+                    </div>
+
+                    <div class="flex-grow overflow-y-auto p-5 space-y-6 custom-scrollbar">
+                        
+                        <div class="bg-gray-50 p-4 rounded-xl border border-gray-100">
+                            <label class="block text-xs font-bold text-gray-500 uppercase mb-2">Paper Size</label>
+                            <div class="grid grid-cols-2 gap-2 mb-2">
+                                <select id="paperSize" class="col-span-2 w-full rounded-lg border-gray-200 border px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                                    <option value="A4">A4 (210 x 297 mm)</option>
+                                    <option value="4x6">4 x 6 inches</option>
+                                    <option value="3.5x5">3.5 x 5 inches</option>
+                                    <option value="5x7">5 x 7 inches</option>
+                                    <option value="Letter">Letter (US)</option>
+                                    <option value="Custom">Custom...</option>
+                                </select>
+                            </div>
+                            
+                            <div id="customSizeContainer" class="hidden grid grid-cols-2 gap-2 mb-3 bg-white p-2 rounded border border-gray-200">
+                                <div>
+                                    <label class="block text-[10px] text-gray-400 uppercase">Width (mm)</label>
+                                    <input type="number" id="customW" value="100" class="w-full border-b border-gray-200 py-1 text-sm outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] text-gray-400 uppercase">Height (mm)</label>
+                                    <input type="number" id="customH" value="150" class="w-full border-b border-gray-200 py-1 text-sm outline-none">
+                                </div>
+                            </div>
+
+                            <div class="flex bg-white rounded-lg p-1 border border-gray-200">
+                                <button id="orient-p" class="flex-1 py-1.5 text-xs font-medium rounded text-blue-700 bg-blue-50 transition-all" onclick="setOrientation('portrait')">Portrait</button>
+                                <button id="orient-l" class="flex-1 py-1.5 text-xs font-medium rounded text-gray-600 hover:bg-gray-50 transition-all" onclick="setOrientation('landscape')">Landscape</button>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <p class="text-xs font-bold text-gray-500 uppercase">Page Margins (mm)</p>
+                                <button onclick="resetMargins()" class="text-[10px] text-blue-600 hover:underline">Reset to 0</button>
+                            </div>
+                            <div class="grid grid-cols-4 gap-2">
+                                <div class="relative"><input type="number" id="marginTop" value="0" min="0" class="w-full bg-gray-50 border border-gray-200 rounded text-xs text-center py-1.5 focus:ring-blue-500"><span class="absolute top-full left-0 text-[9px] text-gray-400 w-full text-center">Top</span></div>
+                                <div class="relative"><input type="number" id="marginBottom" value="0" min="0" class="w-full bg-gray-50 border border-gray-200 rounded text-xs text-center py-1.5 focus:ring-blue-500"><span class="absolute top-full left-0 text-[9px] text-gray-400 w-full text-center">Btm</span></div>
+                                <div class="relative"><input type="number" id="marginLeft" value="0" min="0" class="w-full bg-gray-50 border border-gray-200 rounded text-xs text-center py-1.5 focus:ring-blue-500"><span class="absolute top-full left-0 text-[9px] text-gray-400 w-full text-center">Left</span></div>
+                                <div class="relative"><input type="number" id="marginRight" value="0" min="0" class="w-full bg-gray-50 border border-gray-200 rounded text-xs text-center py-1.5 focus:ring-blue-500"><span class="absolute top-full left-0 text-[9px] text-gray-400 w-full text-center">Right</span></div>
+                            </div>
+                        </div>
+
+                        <div class="mt-6">
+                            <label class="block text-xs font-bold text-gray-500 uppercase mb-3">Grid Adjustment</label>
+                            
+                            <div class="space-y-4 px-1">
+                                <div>
+                                    <div class="flex justify-between mb-1.5">
+                                        <span class="text-xs font-medium text-gray-700">Photo Gap</span>
+                                        <span id="val-gap" class="text-xs text-blue-600 font-mono">2mm</span>
+                                    </div>
+                                    <input type="range" id="marginGap" min="0" max="15" value="2">
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <div class="flex justify-between mb-1">
+                                            <span class="text-xs text-gray-600">Move X</span>
+                                            <span id="val-offX" class="text-[10px] text-gray-400">0</span>
+                                        </div>
+                                        <input type="range" id="offsetX" min="-50" max="50" value="0">
+                                    </div>
+                                    <div>
+                                        <div class="flex justify-between mb-1">
+                                            <span class="text-xs text-gray-600">Move Y</span>
+                                            <span id="val-offY" class="text-[10px] text-gray-400">0</span>
+                                        </div>
+                                        <input type="range" id="offsetY" min="-50" max="50" value="0">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-gray-500 uppercase mb-3">Photo Options</label>
+                            
+                            <div class="space-y-3">
+                                <label class="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100 cursor-pointer hover:bg-gray-100 transition-colors">
+                                    <span class="text-sm font-medium text-gray-700">Show Cut Guides</span>
+                                    <input type="checkbox" id="showGuides" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-gray-300" checked>
+                                </label>
+
+                                <div class="p-3 bg-gray-50 rounded-lg border border-gray-100">
+                                    <label class="flex items-center justify-between mb-2 cursor-pointer">
+                                        <span class="text-sm font-medium text-gray-700">Add Border</span>
+                                        <input type="checkbox" id="useBorder" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-gray-300">
+                                    </label>
+                                    <div id="borderControls" class="opacity-50 pointer-events-none transition-opacity pt-1">
+                                        <input type="range" id="borderThickness" min="1" max="20" value="5" class="w-full h-1 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                                        <div class="flex justify-between mt-1 text-[10px] text-gray-400">
+                                            <span>Thin</span>
+                                            <span>Thick</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-5 border-t border-gray-200 bg-white space-y-2">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-sm text-gray-600">Total Photos:</span>
+                            <span id="photoCountDisplay" class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm font-bold">0</span>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="downloadBtn" class="col-span-1 bg-gray-800 hover:bg-gray-900 text-white py-3 rounded-xl shadow-sm font-bold flex items-center justify-center gap-2 text-sm transition-all">
+                                <i data-lucide="image" class="w-4 h-4"></i> Save JPG
+                            </button>
+                            <button id="downloadPdfBtn" class="col-span-1 bg-red-600 hover:bg-red-700 text-white py-3 rounded-xl shadow-sm font-bold flex items-center justify-center gap-2 text-sm transition-all">
+                                <i data-lucide="file-text" class="w-4 h-4"></i> Save PDF
+                            </button>
+                        </div>
+                        
+                        <button onclick="showStep(2)" class="w-full text-xs text-gray-500 hover:text-gray-900 py-2">
+                            Back to Edit
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+
+        <script>
+            // Initialize Icons
+            document.addEventListener('DOMContentLoaded', () => {
+                if (typeof lucide !== 'undefined') {
+                    lucide.createIcons();
+                }
+            });
+
+            // State
+            let cropper = null;
+            let rawCroppedCanvas = null; 
+            let orientation = 'portrait';
+            
+            // Elements
+            const steps = { 1: document.getElementById('step-1'), 2: document.getElementById('step-2'), 3: document.getElementById('step-3') };
+            const navItems = { 1: document.getElementById('nav-step-1'), 2: document.getElementById('nav-step-2'), 3: document.getElementById('nav-step-3') };
+
+            const imageInput = document.getElementById('imageInput');
+            const editorImage = document.getElementById('editorImage');
+            const sizePreset = document.getElementById('sizePreset');
+            const activeSizeDisplay = document.getElementById('activeSizeDisplay');
+            
+            // Step 3 Controls
+            const paperSizeInput = document.getElementById('paperSize');
+            const customSizeContainer = document.getElementById('customSizeContainer');
+            const customW = document.getElementById('customW');
+            const customH = document.getElementById('customH');
+            
+            const btnOrientP = document.getElementById('orient-p');
+            const btnOrientL = document.getElementById('orient-l');
+            
+            const marginTop = document.getElementById('marginTop');
+            const marginBottom = document.getElementById('marginBottom');
+            const marginLeft = document.getElementById('marginLeft');
+            const marginRight = document.getElementById('marginRight');
+            
+            const offsetXInput = document.getElementById('offsetX');
+            const offsetYInput = document.getElementById('offsetY');
+            
+            const showGuides = document.getElementById('showGuides');
+            const marginGapInput = document.getElementById('marginGap');
+            const useBorder = document.getElementById('useBorder');
+            const borderThickness = document.getElementById('borderThickness');
+            const borderControls = document.getElementById('borderControls');
+            
+            const sheetCanvas = document.getElementById('sheetCanvas');
+
+            // --- Navigation ---
+            function showStep(stepNumber) {
+                Object.values(steps).forEach(el => el.classList.add('hidden'));
+                steps[stepNumber].classList.remove('hidden');
+                
+                // Update Header Text
+                const colors = { active: 'text-blue-600 font-bold', inactive: 'text-gray-400 font-normal', done: 'text-green-600 font-medium' };
+                
+                if(document.getElementById('nav-steps')) {
+                    for (let i = 1; i <= 3; i++) {
+                        const nav = navItems[i];
+                        nav.className = '';
+                        if (i === stepNumber) nav.className = colors.active;
+                        else if (i < stepNumber) nav.className = colors.done;
+                        else nav.className = colors.inactive;
+                    }
+                }
+            }
+
+            function resetToUpload() {
+                if(cropper) { cropper.destroy(); cropper = null; }
+                imageInput.value = '';
+                showStep(1);
+            }
+
+            function resetMargins() {
+                marginTop.value = 0;
+                marginBottom.value = 0;
+                marginLeft.value = 0;
+                marginRight.value = 0;
+                updateSheetLayout();
+            }
+
+            // --- Step 1 & 2 Logic ---
+            imageInput.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(event) {
+                        editorImage.src = event.target.result;
+                        showStep(2);
+                        setTimeout(initCropper, 100);
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+
+            function initCropper() {
+                if (cropper) cropper.destroy();
+                const ratio = getAspectRatio();
+                const presetText = sizePreset.options[sizePreset.selectedIndex].text;
+                activeSizeDisplay.innerText = presetText.split('(')[0];
+
+                cropper = new Cropper(editorImage, {
+                    aspectRatio: ratio,
+                    viewMode: 1,
+                    dragMode: 'move',
+                    background: false,
+                    autoCropArea: 0.85,
+                    zoomable: true,
+                    guides: true,
+                    rotatable: true,
+                    minContainerHeight: 400
+                });
+            }
+
+            function getAspectRatio() {
+                const val = sizePreset.value.split(',');
+                return parseFloat(val[0]) / parseFloat(val[1]);
+            }
+
+            function rotateImage(deg) { if(cropper) cropper.rotate(deg); }
+
+            document.getElementById('processCrop').addEventListener('click', function() {
+                if (!cropper) return;
+                rawCroppedCanvas = cropper.getCroppedCanvas({ 
+                    minWidth: 600, 
+                    maxWidth: 4096,
+                    imageSmoothingEnabled: true, 
+                    imageSmoothingQuality: 'high' 
+                });
+                if (!rawCroppedCanvas) return;
+                showStep(3);
+                setTimeout(updateSheetLayout, 50);
+            });
+
+            // --- Step 3 Logic ---
+            const DPI = 300;
+            const MM_TO_PX = DPI / 25.4;
+
+            function setOrientation(mode) {
+                orientation = mode;
+                if(mode === 'portrait') {
+                    btnOrientP.classList.replace('text-gray-600', 'text-blue-700');
+                    btnOrientP.classList.replace('bg-white', 'bg-blue-50');
+                    btnOrientL.classList.replace('text-blue-700', 'text-gray-600');
+                    btnOrientL.classList.replace('bg-blue-50', 'bg-white');
+                } else {
+                    btnOrientL.classList.replace('text-gray-600', 'text-blue-700');
+                    btnOrientL.classList.replace('bg-white', 'bg-blue-50');
+                    btnOrientP.classList.replace('text-blue-700', 'text-gray-600');
+                    btnOrientP.classList.replace('bg-blue-50', 'bg-white');
+                }
+                updateSheetLayout();
+            }
+
+            function getPaperDims() {
+                const type = paperSizeInput.value;
+                let w = 0, h = 0;
+                
+                if (type === 'Custom') {
+                    w = parseFloat(customW.value) || 100;
+                    h = parseFloat(customH.value) || 100;
+                } else {
+                    switch(type) {
+                        case 'A4': w = 210; h = 297; break;
+                        case '4x6': w = 101.6; h = 152.4; break;
+                        case '3.5x5': w = 88.9; h = 127; break;
+                        case '5x7': w = 127; h = 177.8; break;
+                        case 'Letter': w = 215.9; h = 279.4; break;
+                        default: w = 210; h = 297;
+                    }
+                }
+
+                if (orientation === 'landscape') {
+                    return [Math.max(w, h), Math.min(w, h)];
+                } else {
+                    return [Math.min(w, h), Math.max(w, h)];
+                }
+            }
+
+            function getPhotoDims() {
+                const val = sizePreset.value.split(',');
+                let w = parseFloat(val[0]);
+                let h = parseFloat(val[1]);
+                if (w < 10) w *= 10;
+                if (h < 10) h *= 10;
+                return [w, h];
+            }
+
+            function updateSheetLayout() {
+                if (!rawCroppedCanvas) return;
+                
+                if(paperSizeInput.value === 'Custom') customSizeContainer.classList.remove('hidden');
+                else customSizeContainer.classList.add('hidden');
+
+                // 1. Prepare Single Photo
+                const [photoW_MM, photoH_MM] = getPhotoDims();
+                const photoW_Px = photoW_MM * MM_TO_PX;
+                const photoH_Px = photoH_MM * MM_TO_PX;
+                
+                const singlePhotoCanvas = document.createElement('canvas');
+                singlePhotoCanvas.width = photoW_Px;
+                singlePhotoCanvas.height = photoH_Px;
+                const pCtx = singlePhotoCanvas.getContext('2d');
+                
+                pCtx.drawImage(rawCroppedCanvas, 0, 0, photoW_Px, photoH_Px);
+
+                if (useBorder.checked) {
+                    borderControls.classList.remove('opacity-50', 'pointer-events-none');
+                    const thickness = parseInt(borderThickness.value) * (DPI/150); 
+                    pCtx.strokeStyle = '#000000';
+                    pCtx.lineWidth = thickness;
+                    pCtx.strokeRect(thickness/2, thickness/2, photoW_Px - thickness, photoH_Px - thickness);
+                } else {
+                    borderControls.classList.add('opacity-50', 'pointer-events-none');
+                }
+
+                // 2. Setup Sheet
+                const [paperW_MM, paperH_MM] = getPaperDims();
+                const paperW_Px = paperW_MM * MM_TO_PX;
+                const paperH_Px = paperH_MM * MM_TO_PX;
+
+                sheetCanvas.width = paperW_Px;
+                sheetCanvas.height = paperH_Px;
+                
+                const ctx = sheetCanvas.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, paperW_Px, paperH_Px);
+
+                // 3. Grid Calculation with EXACT 0 Logic
+                const mTop = Math.max(0, parseFloat(marginTop.value) || 0) * MM_TO_PX;
+                const mBottom = Math.max(0, parseFloat(marginBottom.value) || 0) * MM_TO_PX;
+                const mLeft = Math.max(0, parseFloat(marginLeft.value) || 0) * MM_TO_PX;
+                const mRight = Math.max(0, parseFloat(marginRight.value) || 0) * MM_TO_PX;
+                
+                const offX_mm = parseInt(offsetXInput.value) || 0;
+                const offY_mm = parseInt(offsetYInput.value) || 0;
+                document.getElementById('val-offX').innerText = offX_mm + "mm";
+                document.getElementById('val-offY').innerText = offY_mm + "mm";
+                
+                const offX_Px = offX_mm * MM_TO_PX;
+                const offY_Px = offY_mm * MM_TO_PX;
+
+                const marginGapMM = parseInt(marginGapInput.value);
+                document.getElementById('val-gap').innerText = marginGapMM + "mm";
+                const gapPx = marginGapMM * MM_TO_PX;
+
+                const availW = paperW_Px - mLeft - mRight;
+                const availH = paperH_Px - mTop - mBottom;
+
+                if (availW < photoW_Px || availH < photoH_Px) {
+                    document.getElementById('photoCountDisplay').innerText = "0";
+                    return; 
+                }
+
+                const cols = Math.floor((availW + gapPx) / (photoW_Px + gapPx));
+                const rows = Math.floor((availH + gapPx) / (photoH_Px + gapPx));
+
+                const gridW = cols * photoW_Px + (cols - 1) * gapPx;
+                const gridH = rows * photoH_Px + (rows - 1) * gapPx;
+                
+                const startX = mLeft + (availW - gridW) / 2 + offX_Px;
+                const startY = mTop + (availH - gridH) / 2 + offY_Px;
+
+                let count = 0;
+                for (let r = 0; r < rows; r++) {
+                    for (let c = 0; c < cols; c++) {
+                        const x = startX + c * (photoW_Px + gapPx);
+                        const y = startY + r * (photoH_Px + gapPx);
+                        
+                        ctx.drawImage(singlePhotoCanvas, x, y, photoW_Px, photoH_Px);
+                        
+                        if (showGuides.checked) {
+                            ctx.save();
+                            ctx.strokeStyle = '#9ca3af';
+                            ctx.lineWidth = 2;
+                            ctx.setLineDash([15, 10]); 
+                            ctx.strokeRect(x, y, photoW_Px, photoH_Px);
+                            ctx.restore();
+                        }
+                        count++;
+                    }
+                }
+                document.getElementById('photoCountDisplay').innerText = count;
+            }
+
+            // Listeners
+            const updateEvents = ['change', 'input'];
+            [paperSizeInput, customW, customH, marginTop, marginBottom, marginLeft, marginRight, 
+            offsetXInput, offsetYInput,
+            showGuides, marginGapInput, useBorder, borderThickness]
+            .forEach(el => {
+                updateEvents.forEach(evt => el.addEventListener(evt, updateSheetLayout));
+            });
+
+            // JPG Download
+            document.getElementById('downloadBtn').addEventListener('click', function() {
+                if(!sheetCanvas) return;
+                const link = document.createElement('a');
+                link.download = 'passport-photos-hd.jpg';
+                link.href = sheetCanvas.toDataURL('image/jpeg', 1.0);
+                link.click();
+            });
+
+            // PDF Download
+            document.getElementById('downloadPdfBtn').addEventListener('click', function() {
+                if(!sheetCanvas) return;
+                
+                const { jsPDF } = window.jspdf;
+                const [paperW_MM, paperH_MM] = getPaperDims();
+                
+                // Initialize PDF with exact paper dimensions
+                const pdf = new jsPDF({
+                    orientation: orientation === 'landscape' ? 'l' : 'p',
+                    unit: 'mm',
+                    format: [paperW_MM, paperH_MM]
+                });
+
+                // Get Image Data
+                const imgData = sheetCanvas.toDataURL('image/jpeg', 1.0);
+
+                // Add image filling the PDF exactly
+                pdf.addImage(imgData, 'JPEG', 0, 0, paperW_MM, paperH_MM);
+                pdf.save('passport-photos-print.pdf');
+            });
+
+        </script>
+    </body>
+    </html>
